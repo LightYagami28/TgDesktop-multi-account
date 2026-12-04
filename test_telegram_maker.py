@@ -1084,7 +1084,7 @@ class CommandRunnerTests(unittest.TestCase):
             patch.object(cr.os, "close"),
             patch.object(cr.threading, "Thread") as thread,
         ):
-            result = cr.run(["/bin/cat"], capture_output=True, text=True, input="dati")
+            result = cr.run(["/bin/cat"], capture_output=True, text=True, input_data="dati")
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.args, ["/bin/cat"])
         self.assertEqual(result.stdout, "")
@@ -1119,7 +1119,7 @@ class CommandRunnerTests(unittest.TestCase):
             patch.object(cr.os, "close") as close,
             self.assertRaises(OSError),
         ):
-            cr.run(["/bin/cat"], capture_output=True, input=b"dati")
+            cr.run(["/bin/cat"], capture_output=True, input_data=b"dati")
         closed = {call.args[0] for call in close.call_args_list}
         self.assertIn(40, closed)
         self.assertIn(42, closed)
@@ -1148,7 +1148,7 @@ class CommandRunnerIntegrationTests(unittest.TestCase):
         result = cr.run(
             ["/bin/sh", "-c", "cat"],
             capture_output=True,
-            input=payload,
+            input_data=payload,
             timeout=60,
         )
         self.assertEqual(result.returncode, 0)

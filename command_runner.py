@@ -135,16 +135,18 @@ def _collect(readers: dict[int, list[bytes]]) -> None:
         selector.close()
 
 
-def _validate(argv: Sequence[str], input: bytes | str | None, text: bool) -> None:
+def _validate(
+    argv: Sequence[str], input_data: bytes | str | None, text: bool
+) -> None:
     """Convalida gli argomenti prima di qualsiasi effetto collaterale."""
     if not argv or not isinstance(argv, (list, tuple)):
         raise ValueError("argv deve essere una lista non vuota")
     if not PurePosixPath(argv[0]).is_absolute():
         raise ValueError("l'eseguibile deve essere un percorso assoluto")
-    if isinstance(input, str) and not text:
-        raise TypeError("input str richiede text=True")
-    if not isinstance(input, (str, bytes, type(None))):
-        raise TypeError("input deve essere str, bytes o None")
+    if isinstance(input_data, str) and not text:
+        raise TypeError("input_data str richiede text=True")
+    if not isinstance(input_data, (str, bytes, type(None))):
+        raise TypeError("input_data deve essere str, bytes o None")
 
 
 def _configure_streams(
@@ -215,7 +217,7 @@ def run(
     check: bool = False,
     capture_output: bool = False,
     text: bool = False,
-    input: bytes | str | None = None,
+    input_data: bytes | str | None = None,
     stdout: Any = None,
     stderr: Any = None,
     env: Mapping[str, str] | None = None,
@@ -228,7 +230,7 @@ def run(
         check: Solleva ``CommandError`` se il codice di uscita non e' zero.
         capture_output: Raccoglie stdout e stderr invece di ereditarli.
         text: Decodifica l'output raccolto come UTF-8.
-        input: Dati da scrivere sulla stdin del comando.
+        input_data: Dati da scrivere sulla stdin del comando.
         stdout: DEVNULL, ``None`` (eredita) o un descrittore di file.
         stderr: Come ``stdout``.
         env: Ambiente del figlio; ``None`` eredita quello corrente.
@@ -242,7 +244,7 @@ def run(
         CommandTimeout: Se il comando supera ``timeout``.
         CommandError: Se ``check`` e' vero e il comando fallisce.
     """
-    _validate(argv, input, text)
+    _validate(argv, input_data, text)
 
     actions: list[tuple[Any, ...]] = []
     readers: dict[int, list[bytes]] = {}
@@ -253,7 +255,7 @@ def run(
         out_read, err_read = _configure_streams(
             actions, readers, write_fds, stdout, stderr, capture_output
         )
-        if input is not None:
+        if input_data is not None:
             in_read, in_write = os.pipe()
             actions.append((os.POSIX_SPAWN_DUP2, in_read, 0))
         pid = _spawn(argv, actions, env)
@@ -277,8 +279,8 @@ def run(
         collector = threading.Thread(target=_collect, args=(readers,), daemon=True)
         collector.start()
 
-    if in_write is not None and input is not None:
-        payload = input.encode("utf-8") if isinstance(input, str) else input
+    if in_write is not None and input_data is not None:
+        payload = input_data.encode("utf-8") if isinstance(input_data, str) else input_data
         # Se il comando chiude la stdin prima di leggerla, il suo codice di
         # uscita viene comunque valutato da ``check``.
         _write(in_write, payload)
